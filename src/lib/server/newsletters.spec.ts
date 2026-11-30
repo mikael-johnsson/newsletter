@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { findArticle, type Article } from './articles.ts';
+import { fetchArticleText, findArticle, type Article } from './articles.ts';
 import { db } from './db.ts';
-import { getJobAd, type JobAd } from './platsbanken.ts';
+import { getJobAd, getJobAdText, type JobAd } from './platsbanken.ts';
+import { summarize } from './summarize.ts';
 import {
 	addArticleToDraft,
 	addJobAdToDraft,
@@ -11,6 +12,8 @@ import {
 	isoWeek,
 	markSent,
 	removeEntryFromDraft,
+	summarizeDraftEntry,
+	updateDraftEntrySummary,
 	type Draft
 } from './newsletters.ts';
 
@@ -19,13 +22,14 @@ vi.mock('./db.ts', () => {
 	return {
 		db: {
 			newsletter,
-			entry: { deleteMany: vi.fn() },
+			entry: { deleteMany: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
 			$transaction: vi.fn((run: (tx: unknown) => unknown) => run({ newsletter }))
 		}
 	};
 });
-vi.mock('./platsbanken.ts', () => ({ getJobAd: vi.fn() }));
-vi.mock('./articles.ts', () => ({ findArticle: vi.fn() }));
+vi.mock('./platsbanken.ts', () => ({ getJobAd: vi.fn(), getJobAdText: vi.fn() }));
+vi.mock('./articles.ts', () => ({ findArticle: vi.fn(), fetchArticleText: vi.fn() }));
+vi.mock('./summarize.ts', () => ({ summarize: vi.fn() }));
 
 const findFirst = vi.mocked(db.newsletter.findFirst);
 const create = vi.mocked(db.newsletter.create);
@@ -33,12 +37,18 @@ const update = vi.mocked(db.newsletter.update);
 const deleteEntries = vi.mocked(db.entry.deleteMany);
 const fetchAd = vi.mocked(getJobAd);
 const lookUpArticle = vi.mocked(findArticle);
+const findEntry = vi.mocked(db.entry.findFirst);
+const updateEntries = vi.mocked(db.entry.updateMany);
+const fetchAdText = vi.mocked(getJobAdText);
+const fetchText = vi.mocked(fetchArticleText);
+const summarizeText = vi.mocked(summarize);
 
 const job: JobAd = {
 	id: '31684195',
 	title: 'Frontendutvecklare',
 	employer: 'Adavo AB',
 	location: 'Stockholm',
+	regionId: 'CifL_Rzy_Mku',
 	occupation: 'Frontend-utvecklare',
 	publishedAt: '2026-11-04T12:32:47',
 	applicationDeadline: '2027-05-03T23:59:59',
@@ -206,6 +216,88 @@ describe('removeEntryFromDraft', () => {
 		deleteEntries.mockResolvedValue({ count: 0 });
 
 		expect(await removeEntryFromDraft('sent-entry')).toBe(false);
+	});
+});
+
+describe('summarizeDraftEntry', () => {
+	const adText = 'Vi söker en junior frontendutvecklare. '.repeat(10);
+	const adEntry = {
+		id: 'entry-1',
+		type: 'AD',
+		title: 'Frontendutvecklare',
+		link: job.url,
+		summary: 'Frontend-utvecklare hos Adavo AB i Stockholm',
+		jobAd: { platsbankenId: job.id, employer: 'Adavo AB' }
+	};
+
+	it('saves the summary on that entry, only while its issue is a draft', async () => {
+		findEntry.mockResolvedValue(adEntry as never);
+		fetchAdText.mockResolvedValue(adText);
+		summarizeText.mockResolvedValue('Adavo söker en junior.');
+		updateEntries.mockResolvedValue({ count: 1 });
+
+		expect(await summarizeDraftEntry('entry-1')).toBe('summarized');
+		expect(summarizeText.mock.calls[0][0]).toContain(adText);
+		expect(updateEntries.mock.calls[0][0]).toEqual({
+			where: { id: 'entry-1', newsletter: { status: 'DRAFT' } },
+			data: { summary: 'Adavo söker en junior.' }
+		});
+	});
+
+	it('keeps the old summary when the AI call fails', async () => {
+		findEntry.mockResolvedValue(adEntry as never);
+		fetchAdText.mockResolvedValue(adText);
+		summarizeText.mockRejectedValue(new Error('Summary stopped early: refusal'));
+
+		await expect(summarizeDraftEntry('entry-1')).rejects.toThrow('refusal');
+		expect(updateEntries).not.toHaveBeenCalled();
+	});
+
+	it('does not touch an entry in a scheduled or sent issue', async () => {
+		findEntry.mockResolvedValue(null);
+
+		expect(await summarizeDraftEntry('sent-entry')).toBe('not-found');
+		expect(findEntry.mock.calls[0][0]?.where).toMatchObject({ newsletter: { status: 'DRAFT' } });
+		expect(summarizeText).not.toHaveBeenCalled();
+		expect(updateEntries).not.toHaveBeenCalled();
+	});
+
+	it('falls back to the feed excerpt when the article page has no text', async () => {
+		const excerpt = 'En lång ingress om CSS. '.repeat(10);
+		findEntry.mockResolvedValue({
+			id: 'entry-2',
+			type: 'ARTICLE',
+			title: 'Ny CSS',
+			link: 'https://example.com/css',
+			summary: excerpt,
+			jobAd: null
+		} as never);
+		fetchText.mockResolvedValue('');
+		summarizeText.mockResolvedValue('Om ny CSS.');
+		updateEntries.mockResolvedValue({ count: 1 });
+
+		expect(await summarizeDraftEntry('entry-2')).toBe('summarized');
+		expect(summarizeText.mock.calls[0][0]).toContain(excerpt);
+	});
+
+	it('refuses to summarize when there is too little text', async () => {
+		findEntry.mockResolvedValue({ ...adEntry } as never);
+		fetchAdText.mockResolvedValue('Kort.');
+
+		expect(await summarizeDraftEntry('entry-1')).toBe('no-text');
+		expect(summarizeText).not.toHaveBeenCalled();
+	});
+});
+
+describe('updateDraftEntrySummary', () => {
+	it('reports nothing saved for an entry in a sent issue', async () => {
+		updateEntries.mockResolvedValue({ count: 0 });
+
+		expect(await updateDraftEntrySummary('sent-entry', 'Ny text')).toBe(false);
+		expect(updateEntries.mock.calls[0][0]?.where).toEqual({
+			id: 'sent-entry',
+			newsletter: { status: 'DRAFT' }
+		});
 	});
 });
 

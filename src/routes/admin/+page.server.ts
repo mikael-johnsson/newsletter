@@ -8,9 +8,11 @@ import {
 	addJobAdToDraft,
 	addOwnPostToDraft,
 	getCurrentDraft,
-	removeEntryFromDraft
+	removeEntryFromDraft,
+	summarizeDraftEntry,
+	updateDraftEntrySummary
 } from '#lib/server/newsletters.ts';
-import { parseOwnPost } from '#lib/server/own-post.ts';
+import { parseOwnPost, TEXT_MAX } from '#lib/server/own-post.ts';
 import { getOutgoingIssue, scheduleDraft } from '#lib/server/send-issue.ts';
 import { parsePage } from '#lib/pagination.ts';
 import {
@@ -21,6 +23,8 @@ import {
 	type JobAd
 } from '#lib/server/platsbanken.ts';
 import type { Actions, PageServerLoad } from './$types';
+
+const ENTRY_ID = /^[a-z0-9]{1,64}$/i;
 
 const MAX_JOB_PAGE = Math.floor(MAX_OFFSET / DEFAULT_LIMIT) + 1;
 
@@ -158,7 +162,7 @@ export const actions = {
 
 	removeEntry: async ({ request }) => {
 		const entryId = (await request.formData()).get('entryId');
-		if (typeof entryId !== 'string' || !/^[a-z0-9]{1,64}$/i.test(entryId)) {
+		if (typeof entryId !== 'string' || !ENTRY_ID.test(entryId)) {
 			return fail(400, { removeError: 'Ogiltigt inlägg.' });
 		}
 
@@ -169,6 +173,54 @@ export const actions = {
 		} catch (error) {
 			console.error('[newsletter] Removing entry failed', error);
 			return fail(502, { removeError: 'Kunde inte ta bort inlägget. Försök igen.' });
+		}
+	},
+
+	summarize: async ({ request }) => {
+		const entryId = (await request.formData()).get('entryId');
+		if (typeof entryId !== 'string' || !ENTRY_ID.test(entryId)) {
+			return fail(400, { summaryError: 'Ogiltigt inlägg.', entryId: null });
+		}
+
+		try {
+			const result = await summarizeDraftEntry(entryId);
+			if (result === 'not-found') {
+				return fail(404, { summaryError: 'Inlägget finns inte i utkastet.', entryId });
+			}
+			if (result === 'no-text') {
+				return fail(422, {
+					summaryError: 'Det finns för lite text att sammanfatta. Skriv sammanfattningen själv.',
+					entryId
+				});
+			}
+		} catch (error) {
+			console.error('[summarize] AI summary failed', error);
+			return fail(502, {
+				summaryError: 'Kunde inte sammanfatta. Den gamla sammanfattningen finns kvar.',
+				entryId
+			});
+		}
+	},
+
+	editSummary: async ({ request }) => {
+		const formData = await request.formData();
+		const entryId = formData.get('entryId');
+		const summary = formData.get('summary');
+		if (typeof entryId !== 'string' || !ENTRY_ID.test(entryId)) {
+			return fail(400, { summaryError: 'Ogiltigt inlägg.', entryId: null });
+		}
+		const text = typeof summary === 'string' ? summary.trim() : '';
+		if (!text || text.length > TEXT_MAX) {
+			return fail(400, { summaryError: `Skriv 1–${TEXT_MAX} tecken.`, entryId });
+		}
+
+		try {
+			if (!(await updateDraftEntrySummary(entryId, text))) {
+				return fail(404, { summaryError: 'Inlägget finns inte i utkastet.', entryId });
+			}
+		} catch (error) {
+			console.error('[newsletter] Editing summary failed', error);
+			return fail(502, { summaryError: 'Kunde inte spara. Försök igen.', entryId });
 		}
 	}
 } satisfies Actions;

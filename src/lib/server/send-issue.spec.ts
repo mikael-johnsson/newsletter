@@ -2,7 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from './db.ts';
 import { sendBatch } from './mail.ts';
 import { getCurrentDraft, markSent, type Draft } from './newsletters.ts';
-import { batchKey, claimDueIssues, runSend, scheduleDraft, sendNextBatch } from './send-issue.ts';
+import {
+	batchKey,
+	claimDueIssues,
+	entriesFor,
+	runSend,
+	scheduleDraft,
+	sendNextBatch
+} from './send-issue.ts';
 
 vi.mock('./db.ts', () => ({
 	db: {
@@ -24,7 +31,38 @@ const send = vi.mocked(sendBatch);
 
 const issue = { id: 'issue-1', subject: 'Nyhetsbrev vecka 48', entries: [] } as unknown as Draft;
 const origin = 'https://example.test';
-const reader = (id: string) => ({ id, email: `${id}@example.se`, unsubscribeToken: `token-${id}` });
+const reader = (id: string, regions: string[] = []) => ({
+	id,
+	email: `${id}@example.se`,
+	unsubscribeToken: `token-${id}`,
+	regions
+});
+
+const STOCKHOLM = 'CifL_Rzy_Mku';
+const SKANE = 'CaRE_1nn_cSU';
+const ad = (title: string, regionId: string | null) =>
+	({
+		type: 'AD',
+		title,
+		summary: '',
+		source: 'Platsbanken',
+		link: null,
+		jobAd: { regionId }
+	}) as const;
+const article = {
+	type: 'ARTICLE',
+	title: 'Läs detta',
+	summary: '',
+	source: 'Blogg',
+	link: null
+} as const;
+const entries = [
+	ad('Jobb i Stockholm', STOCKHOLM),
+	ad('Jobb i Malmö', SKANE),
+	ad('Jobb utan län', null),
+	article
+] as unknown as Draft['entries'];
+const titles = (list: Draft['entries']) => list.map((entry) => entry.title);
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -76,7 +114,33 @@ describe('batchKey', () => {
 	});
 });
 
+describe('entriesFor', () => {
+	it('gives a reader without regions every entry', () => {
+		expect(entriesFor([], entries)).toBe(entries);
+	});
+
+	it('keeps ads in the reader’s regions, ads without a region and everything that is not an ad', () => {
+		expect(titles(entriesFor([STOCKHOLM], entries))).toEqual([
+			'Jobb i Stockholm',
+			'Jobb utan län',
+			'Läs detta'
+		]);
+	});
+});
+
 describe('sendNextBatch', () => {
+	it('sends each reader only the ads in their regions', async () => {
+		findReaders.mockResolvedValue([reader('a', [STOCKHOLM]), reader('b', [SKANE])] as never);
+
+		await sendNextBatch({ ...issue, entries }, origin);
+
+		const [[a, b]] = send.mock.calls[0];
+		expect(a.text).toContain('Jobb i Stockholm');
+		expect(a.text).not.toContain('Jobb i Malmö');
+		expect(b.text).toContain('Jobb i Malmö');
+		expect(b.text).not.toContain('Jobb i Stockholm');
+	});
+
 	it('picks the next 100 confirmed, subscribed, unbounced readers without a delivery, in id order', async () => {
 		findReaders.mockResolvedValue([reader('a')] as never);
 

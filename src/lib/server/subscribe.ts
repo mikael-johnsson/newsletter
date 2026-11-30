@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { db } from './db.ts';
-import { sendConfirmation } from './mail.ts';
+import { sendAlreadySubscribed, sendConfirmation } from './mail.ts';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@.]+$/;
 
@@ -13,20 +13,26 @@ export function isValidEmail(email: string): boolean {
 }
 
 // Every path that doesn't throw looks the same to the caller, so the form never reveals who is on the list.
-export async function subscribe(email: string, origin: string): Promise<void> {
+export async function subscribe(
+	email: string,
+	origin: string,
+	regions: string[] = []
+): Promise<void> {
 	const existing = await db.subscriber.findUnique({ where: { email } });
-	if (existing?.confirmedAt && !existing.unsubscribedAt && !existing.bouncedAt) return;
+	if (existing?.confirmedAt && !existing.unsubscribedAt && !existing.bouncedAt) {
+		return sendAlreadySubscribed(email, `${origin}/unsubscribe/${existing.unsubscribeToken}`);
+	}
 
 	let token = existing?.confirmToken;
 	if (!existing) {
 		token = randomUUID();
-		await db.subscriber.create({ data: { email, confirmToken: token } });
+		await db.subscriber.create({ data: { email, confirmToken: token, regions } });
 	} else if (existing.unsubscribedAt || existing.bouncedAt || !token) {
 		// bouncedAt stays until the reader confirms, so the address is proven to work again.
 		token = randomUUID();
 		await db.subscriber.update({
 			where: { id: existing.id },
-			data: { confirmToken: token, confirmedAt: null, unsubscribedAt: null }
+			data: { confirmToken: token, confirmedAt: null, unsubscribedAt: null, regions }
 		});
 	}
 

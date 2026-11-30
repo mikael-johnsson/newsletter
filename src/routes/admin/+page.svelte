@@ -65,7 +65,12 @@
 	<h1 class="font-display text-h2 sm:text-display">Admin</h1>
 	<section class="mt-16 grid grid-cols-1 gap-16 sm:grid-cols-2">
 		<div class="flex flex-col gap-8">
-			<CurrentNewsletter newsletter={data.draft} />
+			<CurrentNewsletter
+				newsletter={data.draft}
+				summaryError={form?.summaryError
+					? { entryId: form.entryId ?? null, message: form.summaryError }
+					: null}
+			/>
 
 			<form
 				method="POST"

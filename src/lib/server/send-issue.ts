@@ -39,6 +39,14 @@ export function batchKey(newsletterId: string, subscriberIds: string[]): string 
 	return `issue/${newsletterId}/${readers}`;
 }
 
+export function entriesFor(regions: string[], entries: Issue['entries']): Issue['entries'] {
+	if (regions.length === 0) return entries;
+	return entries.filter(({ type, jobAd }) => {
+		if (type !== 'AD' || !jobAd?.regionId) return true;
+		return regions.includes(jobAd.regionId);
+	});
+}
+
 export async function sendNextBatch(
 	issue: Issue,
 	origin: string
@@ -53,7 +61,7 @@ export async function sendNextBatch(
 		},
 		orderBy: { id: 'asc' },
 		take: BATCH_SIZE,
-		select: { id: true, email: true, unsubscribeToken: true }
+		select: { id: true, email: true, unsubscribeToken: true, regions: true }
 	});
 
 	if (readers.length === 0) {
@@ -62,7 +70,10 @@ export async function sendNextBatch(
 	}
 
 	const emails = readers.map((reader) => ({
-		...renderIssue(issue, `${origin}/unsubscribe/${reader.unsubscribeToken}`),
+		...renderIssue(
+			{ ...issue, entries: entriesFor(reader.regions, issue.entries) },
+			`${origin}/unsubscribe/${reader.unsubscribeToken}`
+		),
 		to: reader.email
 	}));
 	const ids = readers.map((reader) => reader.id);
