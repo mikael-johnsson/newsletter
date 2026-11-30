@@ -118,3 +118,15 @@ export async function getJobAd(id: string): Promise<JobAd | null> {
 	}
 	return toJobAd(json);
 }
+
+export async function getJobAdText(id: string): Promise<string | null> {
+	const response = await request(new URL(`/ad/${encodeURIComponent(id)}`, API_URL));
+	if (response.status === 404) return null;
+	if (!response.ok) {
+		throw new Error(`JobTech ad lookup failed with status ${response.status}`);
+	}
+
+	const json = (await response.json()) as { description?: { text?: unknown } | null } | null;
+	const text = json?.description?.text;
+	return typeof text === 'string' ? text.trim() : null;
+}

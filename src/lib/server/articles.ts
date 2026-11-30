@@ -222,6 +222,27 @@ async function isPaid(link: string, now: Date): Promise<boolean> {
 	}
 }
 
+// shortcut: keeps only the first ARTICLE_TEXT_MAX characters, enough for a 2–3 sentence summary; raise it if summaries miss the point of long articles.
+const ARTICLE_TEXT_MAX = 12_000;
+
+export async function fetchArticleText(link: string): Promise<string> {
+	try {
+		const response = await fetch(link, {
+			headers: { 'user-agent': USER_AGENT },
+			signal: AbortSignal.timeout(TIMEOUT_MS)
+		});
+		if (!response.ok) return '';
+		const html = await response.text();
+		const paragraphs = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
+			.map(([, paragraph]) => toPlainText(paragraph))
+			.filter(Boolean);
+		return paragraphs.join('\n').slice(0, ARTICLE_TEXT_MAX);
+	} catch (error) {
+		console.warn(`[articles] Could not fetch the text of ${link}`, error);
+		return '';
+	}
+}
+
 async function withoutPaywall(articles: Article[], now: Date): Promise<Article[]> {
 	const paid = await Promise.all(articles.map((article) => isPaid(article.link, now)));
 	return articles.filter((_, index) => !paid[index]);

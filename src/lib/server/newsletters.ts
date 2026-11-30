@@ -1,8 +1,9 @@
-import { findArticle } from './articles.ts';
+import { fetchArticleText, findArticle } from './articles.ts';
 import { db } from './db.ts';
 import { articleEntry, jobAdEntry } from './entries.ts';
 import type { OwnPost } from './own-post.ts';
-import { getJobAd } from './platsbanken.ts';
+import { getJobAd, getJobAdText } from './platsbanken.ts';
+import { summarize } from './summarize.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -97,6 +98,37 @@ export async function addOwnPostToDraft(post: OwnPost): Promise<void> {
 export async function removeEntryFromDraft(entryId: string): Promise<boolean> {
 	const { count } = await db.entry.deleteMany({
 		where: { id: entryId, newsletter: { status: 'DRAFT' } }
+	});
+	return count > 0;
+}
+
+// Below this there is too little to summarize without making things up.
+const MIN_SOURCE_TEXT = 200;
+
+export type SummarizeResult = 'summarized' | 'not-found' | 'no-text';
+
+export async function summarizeDraftEntry(entryId: string): Promise<SummarizeResult> {
+	const entry = await db.entry.findFirst({
+		where: { id: entryId, type: { in: ['AD', 'ARTICLE'] }, newsletter: { status: 'DRAFT' } },
+		include: { jobAd: true }
+	});
+	if (!entry) return 'not-found';
+
+	const body = entry.jobAd
+		? await getJobAdText(entry.jobAd.platsbankenId)
+		: (entry.link && (await fetchArticleText(entry.link))) || entry.summary;
+	if (!body || body.length < MIN_SOURCE_TEXT) return 'no-text';
+
+	const header = entry.jobAd ? `${entry.title}\n${entry.jobAd.employer}` : entry.title;
+	const summary = await summarize(`${header}\n\n${body}`);
+	// The call takes seconds; the issue may have been scheduled meanwhile.
+	return (await updateDraftEntrySummary(entryId, summary)) ? 'summarized' : 'not-found';
+}
+
+export async function updateDraftEntrySummary(entryId: string, summary: string): Promise<boolean> {
+	const { count } = await db.entry.updateMany({
+		where: { id: entryId, newsletter: { status: 'DRAFT' } },
+		data: { summary }
 	});
 	return count > 0;
 }

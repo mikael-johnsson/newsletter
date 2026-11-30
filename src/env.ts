@@ -55,5 +55,9 @@ export const variables = defineEnvVars({
 		description:
 			'Random string Vercel sends as `Authorization: Bearer …` to /api/cron/send; without it the endpoint refuses every call',
 		schema: (value) => value || undefined
+	},
+	ANTHROPIC_API_KEY: {
+		description: 'Anthropic API key. Needed for AI summaries.',
+		schema: (value) => value || undefined
 	}
 });
