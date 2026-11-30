@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { REGIONS } from '#lib/regions.ts';
 	import type { PageProps } from './$types';
 
 	let { form }: PageProps = $props();
@@ -42,6 +43,23 @@
 			{#if form?.error}
 				<p id="email-error" role="alert" class="font-bold">{form.error}</p>
 			{/if}
+
+			<fieldset class="mt-4 flex flex-col gap-2">
+				<legend class="font-display text-h2">Jobb från</legend>
+				<p class="text-body">Välj inget för att få jobb från alla städer.</p>
+				{#each REGIONS as region (region.id)}
+					<label class="flex items-center gap-2 text-body">
+						<input
+							type="checkbox"
+							name="region"
+							value={region.id}
+							checked={form?.regions?.includes(region.id) ?? false}
+							class="size-5 rounded-sm border-2 border-ink bg-paper text-ink focus:ring-4 focus:ring-ink"
+						/>
+						{region.label}
+					</label>
+				{/each}
+			</fieldset>
 
 			<button
 				class="self-start rounded-pill bg-primary px-6 py-2 font-display text-h2 text-ink hover:cursor-pointer focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink sm:p-4"

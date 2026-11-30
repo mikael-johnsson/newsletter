@@ -22,6 +22,7 @@ export function jobAdEntry(job: JobAd, position: number): Prisma.EntryCreateWith
 				platsbankenId: job.id,
 				employer: job.employer,
 				location: job.location,
+				regionId: job.regionId,
 				occupation: job.occupation,
 				publishedAt: job.publishedAt,
 				applicationDeadline: job.applicationDeadline

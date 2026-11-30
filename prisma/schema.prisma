@@ -16,6 +16,8 @@ model Subscriber {
   createdAt        DateTime   @default(now())
   unsubscribedAt   DateTime?
   bouncedAt        DateTime?
+  // JobTech län ids for the job ads this reader wants; empty means all
+  regions          String[]   @default([])
   deliveries       Delivery[]
 }
 
@@ -82,6 +84,7 @@ model JobAd {
   platsbankenId       String
   employer            String
   location            String
+  regionId            String?
   occupation          String
   publishedAt         String
   applicationDeadline String

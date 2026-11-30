@@ -15,7 +15,12 @@ const hit = {
 	webpage_url: 'https://arbetsformedlingen.se/platsbanken/annonser/31684195',
 	employer: { name: 'Adavo AB', workplace: 'Adavo AB' },
 	occupation: { concept_id: 'GDHs_eoz_uKx', label: 'Frontend-utvecklare' },
-	workplace_address: { municipality: 'Stockholm', region: 'Stockholms län', city: null },
+	workplace_address: {
+		municipality: 'Stockholm',
+		region: 'Stockholms län',
+		region_concept_id: 'CifL_Rzy_Mku',
+		city: null
+	},
 	publication_date: '2026-11-04T12:32:47',
 	application_deadline: '2027-05-03T23:59:59'
 };
@@ -47,9 +52,9 @@ describe('parseQuery', () => {
 });
 
 describe('buildSearchUrl', () => {
-	it('searches in Stockholms län and encodes the query, limit and offset', () => {
+	it('searches in all four län and encodes the query, limit and offset', () => {
 		expect(buildSearchUrl('frontend utvecklare', 10, 20).toString()).toBe(
-			'https://jobsearch.api.jobtechdev.se/search?q=frontend+utvecklare&region=CifL_Rzy_Mku&limit=10&offset=20'
+			'https://jobsearch.api.jobtechdev.se/search?q=frontend+utvecklare&region=CifL_Rzy_Mku&region=zdoY_6u5_Krt&region=CaRE_1nn_cSU&region=zBon_eET_fFU&limit=10&offset=20'
 		);
 	});
 });
@@ -62,6 +67,7 @@ describe('parseSearchResponse', () => {
 				title: 'Frontendutvecklare',
 				employer: 'Adavo AB',
 				location: 'Stockholm',
+				regionId: 'CifL_Rzy_Mku',
 				occupation: 'Frontend-utvecklare',
 				publishedAt: '2026-11-04T12:32:47',
 				applicationDeadline: '2027-05-03T23:59:59',
@@ -85,7 +91,7 @@ describe('parseSearchResponse', () => {
 			jobs: [ad]
 		} = parseSearchResponse({ hits: [{ id: '123', headline: 'Utvecklare' }] });
 
-		expect(ad).toMatchObject({ employer: '', location: '', occupation: '' });
+		expect(ad).toMatchObject({ employer: '', location: '', regionId: null, occupation: '' });
 		expect(ad.url).toBe('https://arbetsformedlingen.se/platsbanken/annonser/123');
 	});
 
@@ -110,7 +116,7 @@ describe('searchJobAds', () => {
 		const { jobs } = await searchJobAds();
 
 		expect(fetchMock.mock.calls[0][0].toString()).toBe(
-			'https://jobsearch.api.jobtechdev.se/search?q=frontendutvecklare&region=CifL_Rzy_Mku&limit=10&offset=0'
+			'https://jobsearch.api.jobtechdev.se/search?q=frontendutvecklare&region=CifL_Rzy_Mku&region=zdoY_6u5_Krt&region=CaRE_1nn_cSU&region=zBon_eET_fFU&limit=10&offset=0'
 		);
 		expect(jobs).toHaveLength(1);
 	});

@@ -48,6 +48,7 @@ const job: JobAd = {
 	title: 'Frontendutvecklare',
 	employer: 'Adavo AB',
 	location: 'Stockholm',
+	regionId: 'CifL_Rzy_Mku',
 	occupation: 'Frontend-utvecklare',
 	publishedAt: '2026-11-04T12:32:47',
 	applicationDeadline: '2027-05-03T23:59:59',

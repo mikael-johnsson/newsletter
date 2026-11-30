@@ -1,10 +1,10 @@
+import { REGIONS } from '../regions.ts';
+
 const API_URL = 'https://jobsearch.api.jobtechdev.se';
 const USER_AGENT = 'newsletter/0.1 (job ads for a personal newsletter)';
 const TIMEOUT_MS = 10_000;
 
 export const DEFAULT_QUERY = 'frontendutvecklare';
-// JobTech concept id for Stockholms län
-export const STOCKHOLM_REGION = 'CifL_Rzy_Mku';
 export const DEFAULT_LIMIT = 10;
 export const MAX_OFFSET = 2000;
 export const MAX_QUERY_LENGTH = 100;
@@ -14,6 +14,7 @@ export interface JobAd {
 	title: string;
 	employer: string;
 	location: string;
+	regionId: string | null;
 	occupation: string;
 	// Swedish local time without a zone, exactly as the API returns it
 	publishedAt: string;
@@ -31,6 +32,7 @@ interface Hit {
 		municipality?: string | null;
 		city?: string | null;
 		region?: string | null;
+		region_concept_id?: string | null;
 	} | null;
 	publication_date?: string | null;
 	application_deadline?: string | null;
@@ -49,7 +51,7 @@ export interface SearchResult {
 export function buildSearchUrl(query: string, limit: number, offset = 0): URL {
 	const url = new URL('/search', API_URL);
 	url.searchParams.set('q', query);
-	url.searchParams.set('region', STOCKHOLM_REGION);
+	for (const { id } of REGIONS) url.searchParams.append('region', id);
 	url.searchParams.set('limit', String(limit));
 	url.searchParams.set('offset', String(offset));
 	return url;
@@ -68,6 +70,7 @@ function toJobAd(hit: Hit): JobAd {
 		title: hit.headline.trim(),
 		employer: hit.employer?.name?.trim() ?? '',
 		location: address?.municipality ?? address?.city ?? address?.region ?? '',
+		regionId: address?.region_concept_id ?? null,
 		occupation: hit.occupation?.label ?? '',
 		publishedAt: hit.publication_date ?? '',
 		applicationDeadline: hit.application_deadline ?? '',

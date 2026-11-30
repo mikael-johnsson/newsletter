@@ -78,6 +78,24 @@ describe('subscribe', () => {
 		expect(send).toHaveBeenCalledWith(email, `${origin}/confirm/${token}`);
 	});
 
+	it('saves the chosen regions for a new subscriber', async () => {
+		findUnique.mockResolvedValue(null);
+
+		await subscribe(email, origin, ['CaRE_1nn_cSU']);
+
+		expect(create.mock.calls[0][0].data.regions).toEqual(['CaRE_1nn_cSU']);
+	});
+
+	it('replaces the regions when a returning unsubscriber signs up again', async () => {
+		findUnique.mockResolvedValue(
+			subscriber({ confirmedAt: new Date(), unsubscribedAt: new Date(), regions: ['zBon_eET_fFU'] })
+		);
+
+		await subscribe(email, origin, ['CaRE_1nn_cSU']);
+
+		expect(update.mock.calls[0][0].data.regions).toEqual(['CaRE_1nn_cSU']);
+	});
+
 	it('resends the same link to an unconfirmed subscriber', async () => {
 		findUnique.mockResolvedValue(subscriber({}));
 
