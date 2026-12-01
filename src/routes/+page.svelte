@@ -69,3 +69,15 @@
 		</form>
 	{/if}
 </main>
+
+<footer class="mx-auto w-120 px-4 py-16 sm:w-150 md:w-220">
+	<ul class="flex justify-center gap-4">
+		<li class="font-display text-h4">
+			<a target="_blank" href="https://github.com/mikael-johnsson/newsletter">Github</a>
+		</li>
+		<li class="font-display text-h4">
+			<a target="_blank" href="https://www.linkedin.com/in/mikael-johnsson/">LinkedIn</a>
+		</li>
+	</ul>
+	<p class="mt-6 text-center font-display text-h4">© 2026 Mikael Johnsson</p>
+</footer>
