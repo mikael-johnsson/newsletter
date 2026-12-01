@@ -16,9 +16,9 @@ A weekly newsletter for junior developers: short news and job ads, put together 
 - **City choice.** Each reader gets the issue with only the job ads from the cities they picked. Articles, own posts and ads with no known län go to everyone.
 - **Articles** come from a fixed list of news feeds (Hacker News, CSS-Tricks, Smashing Magazine, Josh W. Comeau, Computer Sweden, Breakit, Ny Teknik). Only articles from the last week are shown. The list is in `src/lib/server/articles.ts`.
 - **Own posts** ("Från redaktören") are short texts the author writes, with an optional link.
-- **AI summaries.** On a job ad or article in the draft, the author can press **Sammanfatta med AI**. The app fetches the full ad text (or the article page) and asks Claude (Haiku, through the Anthropic API) for 2–3 sentences in Swedish on what matters to a junior developer, using only facts from the text. The summary replaces the old one and can be edited by hand. If there is too little text to work from, the author is asked to write it themselves. Code: `src/lib/server/summarize.ts`.
-- **Sending.** Pressing send does not mail anyone right away. It queues the issue, and a scheduled job (Vercel Cron, set in `vercel.json`) sends it in batches of 100 the next time it runs, currently once a day at 07:00 UTC. The job keeps track of who has received the issue, so nobody gets it twice, even if a run stops halfway.
-- **Email** goes through Resend. Until we have our own domain, Resend only delivers to the Resend account owner, so real readers can't be reached by mistake. See `EMAIL.md`.
+- **AI summaries.** On a job ad or article in the draft, the author can with the click of a button use an AI to summarize the ad or article. The app fetches the full ad text (or the article page) and asks Claude (Haiku, through the Anthropic API) for 2–3 sentences in Swedish on what matters to a junior developer, using only facts from the text. The summary replaces the old one and can be edited by hand. If there is too little text to work from, the author is asked to write it themselves. Code: `src/lib/server/summarize.ts`.
+- **Sending.** Pressing send does not mail anyone right away. It queues the issue, and a scheduled job (Vercel Schedules, set in `vercel.json`) sends it in batches of 100 the next time it runs, currently once a day at 05:00 UTC. The job keeps track of who has received the issue, so nobody gets it twice, even if a run stops halfway.
+- **Email** goes through Resend. See `EMAIL.md`.
 
 Tech: SvelteKit + TypeScript, Tailwind, Prisma on Neon Postgres, Resend for email, the Anthropic API for summaries, deployed to Vercel. More detail in `PRODUCT.md` (who it's for), `EMAIL.md` (sending) and `DESIGN.md` (the look).
 
@@ -85,24 +85,3 @@ Once the issue has gone out, a new empty draft for the next week is waiting on `
 
 - **Utskick** (`/admin/issues`): earlier issues, when they were sent and what was in them.
 - **Prenumeranter** (`/admin/subscribers`): every subscriber, with sign-up date and status.
-
-## Development
-
-```sh
-npm install
-npx playwright install chromium   # once per machine, for component tests
-npm run dev                        # http://localhost:5173
-```
-
-Copy `.env.example` to `.env` and fill it in. Use a Neon dev branch, never the production database. `ANTHROPIC_API_KEY` is only needed for AI summaries; use a dev key locally. Keep `MAIL_SEND="off"` (only logs) or `"allowlist"` locally so no real reader is ever emailed.
-
-Set the admin password with `ADMIN_PASSWORD='…' npm run admin:hash` and put the printed line in `.env` (and in Vercel's environment settings).
-
-| Command               | What it does                                       |
-| --------------------- | -------------------------------------------------- |
-| `npm test`            | Unit and component tests                           |
-| `npm run check`       | Type check                                         |
-| `npm run lint`        | Prettier and ESLint                                |
-| `npm run db:generate` | Regenerate the Prisma client after a schema change |
-
-Rules for contributors and agents are in `AGENTS.md`.
