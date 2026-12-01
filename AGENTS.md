@@ -8,7 +8,7 @@
 
 # Newsletter: project rules
 
-Nyhetsbrevet Push to Main: SvelteKit 3 + TypeScript, npm, Tailwind, Prisma on Neon Postgres, deployed to Vercel. A weekly newsletter for junior developers: readers sign up on a public page (double opt-in), and the author builds each issue on `/admin` from job ads (Platsbanken, via the JobTech API), articles (source not chosen yet) and own posts. Mail goes through Resend (see `EMAIL.md`), but `mail.ts` only logs until that is built.
+Nyhetsbrevet Push to Main: SvelteKit 3 + TypeScript, npm, Tailwind, Prisma on Neon Postgres, deployed to Vercel. A weekly newsletter for junior developers: readers sign up on a public page (double opt-in), and the author builds each issue on `/admin` from job ads (Platsbanken, via the JobTech API), articles (a fixed list of news feeds in `src/lib/server/articles.ts`) and own posts. Mail goes through Resend (see `EMAIL.md`); `MAIL_SEND` decides whether `mail.ts` sends to everyone, only to an allowlist, or just logs. Job ads and articles can get AI summaries from the Anthropic API (`src/lib/server/summarize.ts`), and readers pick which cities they want job ads from (`src/lib/regions.ts`).
 
 ## Commands
 
