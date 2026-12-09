@@ -6,12 +6,15 @@ import { sendTestIssue } from '#lib/server/mail.ts';
 import {
 	addArticleToDraft,
 	addJobAdToDraft,
+	addLinkedInAdToDraft,
 	addOwnPostToDraft,
 	getCurrentDraft,
+	getRecentlyUsed,
 	removeEntryFromDraft,
 	summarizeDraftEntry,
 	updateDraftEntrySummary
 } from '#lib/server/newsletters.ts';
+import { parseLinkedInAd } from '#lib/server/linkedin.ts';
 import { parseOwnPost, TEXT_MAX } from '#lib/server/own-post.ts';
 import { getOutgoingIssue, scheduleDraft } from '#lib/server/send-issue.ts';
 import { parsePage } from '#lib/pagination.ts';
@@ -57,12 +60,13 @@ async function loadJobs(
 export const load: PageServerLoad = async ({ url }) => {
 	const query = parseQuery(url.searchParams.get('q'));
 	const page = parsePage(url.searchParams.get('page'), MAX_JOB_PAGE);
-	const [draft, outgoing, jobs] = await Promise.all([
+	const [draft, outgoing, usedBefore, jobs] = await Promise.all([
 		getCurrentDraft(),
 		getOutgoingIssue(),
+		getRecentlyUsed(),
 		loadJobs(query, page)
 	]);
-	return { draft, outgoing, ...jobs, articles: fetchArticles() };
+	return { draft, outgoing, usedBefore, ...jobs, articles: fetchArticles() };
 };
 
 export const actions = {
@@ -85,6 +89,33 @@ export const actions = {
 		} catch (error) {
 			console.error('[newsletter] Adding job ad failed', error);
 			return fail(502, { addError: 'Kunde inte lägga till annonsen. Försök igen.' });
+		}
+	},
+
+	addLinkedInJob: async ({ request }) => {
+		const parsed = parseLinkedInAd(await request.formData());
+		if (!('ad' in parsed)) return fail(400, { linkedIn: parsed });
+
+		const { url, title, employer, regionId, text, applicationDeadline } = parsed.ad;
+		const values = {
+			url,
+			title,
+			employer,
+			region: regionId ?? '',
+			deadline: applicationDeadline.slice(0, 10),
+			text: text ?? ''
+		};
+		try {
+			if ((await addLinkedInAdToDraft(parsed.ad)) === 'duplicate') {
+				return fail(409, {
+					linkedIn: { values, errors: { form: 'Annonsen finns redan i utkastet.' } }
+				});
+			}
+		} catch (error) {
+			console.error('[newsletter] Adding LinkedIn ad failed', error);
+			return fail(502, {
+				linkedIn: { values, errors: { form: 'Kunde inte lägga till annonsen. Försök igen.' } }
+			});
 		}
 	},
 

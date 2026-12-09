@@ -19,6 +19,7 @@ const props = {
 	data: {
 		draft: { id: 'draft-1', subject: 'Nyhetsbrev vecka 47', entries: [] },
 		outgoing: null,
+		usedBefore: {},
 		jobs: [job],
 		jobsQuery: 'frontendutvecklare',
 		jobsPage: 1,

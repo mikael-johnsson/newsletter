@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import type { JobAd } from '#lib/server/platsbanken.ts';
 
-	let { job, added = false }: { job: JobAd; added?: boolean } = $props();
+	let { job, added = false, usedIn }: { job: JobAd; added?: boolean; usedIn?: string } = $props();
 
 	let adding = $state(false);
 
@@ -52,6 +52,9 @@
 					Sista ansökan <time datetime={job.applicationDeadline}>{deadline}</time>
 				{/if}
 			</p>
+		{/if}
+		{#if usedIn}
+			<p class="font-bold">Användes i {usedIn}</p>
 		{/if}
 	</div>
 

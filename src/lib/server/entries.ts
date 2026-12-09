@@ -1,8 +1,11 @@
 import type { Article } from './articles.ts';
+import type { LinkedInAd } from './linkedin.ts';
 import type { JobAd } from './platsbanken.ts';
 import type { Prisma } from './prisma/client';
 
-export function jobAdSummary(job: JobAd): string {
+export function jobAdSummary(
+	job: Pick<JobAd, 'occupation' | 'title' | 'employer' | 'location'>
+): string {
 	let summary = job.occupation || job.title;
 	if (job.employer) summary += ` hos ${job.employer}`;
 	if (job.location) summary += ` i ${job.location}`;
@@ -26,6 +29,32 @@ export function jobAdEntry(job: JobAd, position: number): Prisma.EntryCreateWith
 				occupation: job.occupation,
 				publishedAt: job.publishedAt,
 				applicationDeadline: job.applicationDeadline
+			}
+		}
+	};
+}
+
+export function linkedInAdEntry(
+	ad: LinkedInAd,
+	position: number
+): Prisma.EntryCreateWithoutNewsletterInput {
+	const { url, title, employer, location, regionId, text, applicationDeadline } = ad;
+	return {
+		type: 'AD',
+		position,
+		title,
+		link: url,
+		summary: text ?? jobAdSummary({ title, employer, location, occupation: '' }),
+		source: 'LinkedIn',
+		jobAd: {
+			create: {
+				platsbankenId: null,
+				employer,
+				location,
+				regionId,
+				occupation: '',
+				publishedAt: '',
+				applicationDeadline
 			}
 		}
 	};

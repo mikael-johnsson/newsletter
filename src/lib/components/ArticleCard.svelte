@@ -2,7 +2,11 @@
 	import { enhance } from '$app/forms';
 	import type { Article } from '#lib/server/articles.ts';
 
-	let { article, added = false }: { article: Article; added?: boolean } = $props();
+	let {
+		article,
+		added = false,
+		usedIn
+	}: { article: Article; added?: boolean; usedIn?: string } = $props();
 
 	let adding = $state(false);
 
@@ -34,6 +38,9 @@
 		<p class="text-muted">
 			Publicerad <time datetime={article.publishedAt}>{published}</time>
 		</p>
+		{#if usedIn}
+			<p class="font-bold">Användes i {usedIn}</p>
+		{/if}
 	</div>
 
 	{#if added}

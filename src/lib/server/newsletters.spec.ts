@@ -6,9 +6,11 @@ import { summarize } from './summarize.ts';
 import {
 	addArticleToDraft,
 	addJobAdToDraft,
+	addLinkedInAdToDraft,
 	addOwnPostToDraft,
 	draftSubject,
 	getCurrentDraft,
+	getRecentlyUsed,
 	isoWeek,
 	markSent,
 	removeEntryFromDraft,
@@ -18,7 +20,7 @@ import {
 } from './newsletters.ts';
 
 vi.mock('./db.ts', () => {
-	const newsletter = { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() };
+	const newsletter = { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() };
 	return {
 		db: {
 			newsletter,
@@ -55,14 +57,18 @@ const job: JobAd = {
 	url: 'https://arbetsformedlingen.se/platsbanken/annonser/31684195'
 };
 
-function draft(entries: { position: number; platsbankenId?: string }[] = []) {
+function draft(
+	entries: { position: number; platsbankenId?: string; type?: string; link?: string }[] = []
+) {
 	return {
 		id: 'draft-1',
 		subject: 'Nyhetsbrev vecka 47 2026',
 		status: 'DRAFT',
-		entries: entries.map(({ position, platsbankenId }) => ({
+		entries: entries.map(({ position, platsbankenId, type, link }) => ({
 			id: `entry-${position}`,
 			position,
+			type,
+			link,
 			jobAd: platsbankenId ? { platsbankenId } : null
 		}))
 	} as unknown as Draft;
@@ -85,6 +91,22 @@ describe('draftSubject', () => {
 describe('isoWeek', () => {
 	it('puts early January in the previous year’s last week when the ISO calendar does', () => {
 		expect(isoWeek(new Date('2021-01-01T12:00:00Z'))).toEqual({ week: 53, year: 2020 });
+	});
+});
+
+describe('getRecentlyUsed', () => {
+	it('maps links from the latest non-draft issues to the newest issue that used them', async () => {
+		vi.mocked(db.newsletter.findMany).mockResolvedValue([
+			{ subject: 'Vecka 49', entries: [{ link: 'https://a' }, { link: null }] },
+			{ subject: 'Vecka 48', entries: [{ link: 'https://a' }, { link: 'https://b' }] }
+		] as never);
+
+		expect(await getRecentlyUsed()).toEqual({ 'https://a': 'Vecka 49', 'https://b': 'Vecka 48' });
+		expect(vi.mocked(db.newsletter.findMany).mock.calls[0][0]).toMatchObject({
+			where: { status: { not: 'DRAFT' } },
+			orderBy: { createdAt: 'desc' },
+			take: 3
+		});
 	});
 });
 
@@ -132,6 +154,41 @@ describe('addJobAdToDraft', () => {
 		fetchAd.mockResolvedValue(null);
 
 		expect(await addJobAdToDraft('1')).toBe('not-found');
+		expect(update).not.toHaveBeenCalled();
+	});
+});
+
+describe('addLinkedInAdToDraft', () => {
+	const ad = {
+		url: 'https://www.linkedin.com/jobs/view/4012345678/',
+		title: 'Junior utvecklare',
+		employer: 'Acme AB',
+		location: 'Stockholm',
+		regionId: 'CifL_Rzy_Mku',
+		text: null,
+		applicationDeadline: ''
+	};
+
+	it('adds the ad last as a LinkedIn job ad without a Platsbanken id', async () => {
+		findFirst.mockResolvedValue(draft([{ position: 0 }]));
+
+		expect(await addLinkedInAdToDraft(ad)).toBe('added');
+		expect(update.mock.calls[0][0].data.entries).toMatchObject({
+			create: {
+				type: 'AD',
+				position: 1,
+				link: ad.url,
+				summary: 'Junior utvecklare hos Acme AB i Stockholm',
+				source: 'LinkedIn',
+				jobAd: { create: { platsbankenId: null, regionId: 'CifL_Rzy_Mku' } }
+			}
+		});
+	});
+
+	it('does not add the same link twice', async () => {
+		findFirst.mockResolvedValue(draft([{ position: 0, type: 'AD', link: ad.url }]));
+
+		expect(await addLinkedInAdToDraft(ad)).toBe('duplicate');
 		expect(update).not.toHaveBeenCalled();
 	});
 });
@@ -278,6 +335,18 @@ describe('summarizeDraftEntry', () => {
 
 		expect(await summarizeDraftEntry('entry-2')).toBe('summarized');
 		expect(summarizeText.mock.calls[0][0]).toContain(excerpt);
+	});
+
+	it('refuses to summarize a LinkedIn ad without looking it up', async () => {
+		findEntry.mockResolvedValue({
+			...adEntry,
+			jobAd: { platsbankenId: null, employer: 'Acme AB' }
+		} as never);
+
+		expect(await summarizeDraftEntry('entry-1')).toBe('no-text');
+		expect(fetchAdText).not.toHaveBeenCalled();
+		expect(fetchText).not.toHaveBeenCalled();
+		expect(summarizeText).not.toHaveBeenCalled();
 	});
 
 	it('refuses to summarize when there is too little text', async () => {

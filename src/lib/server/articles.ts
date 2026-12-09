@@ -4,7 +4,7 @@ const USER_AGENT = 'newsletter/0.1 (articles for a personal newsletter)';
 const TIMEOUT_MS = 10_000;
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const CACHE_MS = 15 * 60 * 1000;
-const MAX_PER_SOURCE = 15;
+const MAX_PER_SOURCE = 8;
 const PAYWALL_CACHE_MS = 24 * 60 * 60 * 1000;
 const SUMMARY_LENGTH = 280;
 
@@ -48,7 +48,16 @@ export const SOURCES: Source[] = [
 	{ name: 'Josh W. Comeau', url: 'https://www.joshwcomeau.com/rss.xml', format: 'feed' },
 	{ name: 'Computer Sweden', url: 'https://computersweden.se/feed/', format: 'feed' },
 	{ name: 'Breakit', url: 'https://www.breakit.se/feed/artiklar', format: 'feed' },
-	{ name: 'Ny Teknik', url: 'https://www.nyteknik.se/?lab_viewport=rss', format: 'feed' }
+	{ name: 'Ny Teknik', url: 'https://www.nyteknik.se/?lab_viewport=rss', format: 'feed' },
+	// Metered paywall: a few free articles a month, yet pages claim isAccessibleForFree, so they are kept.
+	{ name: 'Wired', url: 'https://www.wired.com/feed/tag/ai/latest/rss', format: 'feed' },
+	// TechCrunch has no developer feed; AI is its closest to developer news.
+	{
+		name: 'TechCrunch',
+		url: 'https://techcrunch.com/category/artificial-intelligence/feed/',
+		format: 'feed'
+	},
+	{ name: 'TechRadar', url: 'https://www.techradar.com/feeds/tag/software', format: 'feed' }
 ];
 
 const NAMED_ENTITIES: Record<string, string> = {

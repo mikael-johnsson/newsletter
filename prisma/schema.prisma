@@ -81,7 +81,7 @@ model JobAd {
   id                  String @id @default(cuid())
   entryId             String @unique
   entry               Entry  @relation(fields: [entryId], references: [id], onDelete: Cascade)
-  platsbankenId       String
+  platsbankenId       String?
   employer            String
   location            String
   regionId            String?
