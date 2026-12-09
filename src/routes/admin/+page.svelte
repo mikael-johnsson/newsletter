@@ -5,6 +5,7 @@
 	import ArticleCard from '#lib/components/ArticleCard.svelte';
 	import CurrentNewsletter from '#lib/components/CurrentNewsletter.svelte';
 	import JobCard from '#lib/components/JobCard.svelte';
+	import LinkedInJobForm from '#lib/components/LinkedInJobForm.svelte';
 	import OwnPostForm from '#lib/components/OwnPostForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import type { PageProps } from './$types';
@@ -159,6 +160,13 @@
 				hidden={tab !== 'jobs'}
 				class="mt-8"
 			>
+				<details open={!!form?.linkedIn} class="mb-8 rounded-md bg-ink/5 p-4 sm:p-8">
+					<summary class="font-bold hover:cursor-pointer">Lägg till annons från LinkedIn</summary>
+					<div class="mt-4">
+						<LinkedInJobForm values={form?.linkedIn?.values} errors={form?.linkedIn?.errors} />
+					</div>
+				</details>
+
 				<form method="GET" role="search" class="mb-8 flex flex-wrap items-end gap-4">
 					<label class="flex grow flex-col gap-2">
 						<span class="font-bold">Sök jobb</span>

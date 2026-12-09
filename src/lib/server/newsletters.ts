@@ -1,6 +1,7 @@
 import { fetchArticleText, findArticle } from './articles.ts';
 import { db } from './db.ts';
-import { articleEntry, jobAdEntry } from './entries.ts';
+import { articleEntry, jobAdEntry, linkedInAdEntry } from './entries.ts';
+import type { LinkedInAd } from './linkedin.ts';
 import type { OwnPost } from './own-post.ts';
 import { getJobAd, getJobAdText } from './platsbanken.ts';
 import { summarize } from './summarize.ts';
@@ -76,6 +77,19 @@ export async function addArticleToDraft(link: string): Promise<AddResult> {
 	return 'added';
 }
 
+export async function addLinkedInAdToDraft(ad: LinkedInAd): Promise<'added' | 'duplicate'> {
+	const draft = await getCurrentDraft();
+	if (draft.entries.some((entry) => entry.type === 'AD' && entry.link === ad.url)) {
+		return 'duplicate';
+	}
+
+	await db.newsletter.update({
+		where: { id: draft.id },
+		data: { entries: { create: linkedInAdEntry(ad, nextPosition(draft)) } }
+	});
+	return 'added';
+}
+
 export async function addOwnPostToDraft(post: OwnPost): Promise<void> {
 	const draft = await getCurrentDraft();
 	await db.newsletter.update({
@@ -114,8 +128,9 @@ export async function summarizeDraftEntry(entryId: string): Promise<SummarizeRes
 	});
 	if (!entry) return 'not-found';
 
+	// LinkedIn ads have no Platsbanken id and we never fetch LinkedIn pages, so they have no text.
 	const body = entry.jobAd
-		? await getJobAdText(entry.jobAd.platsbankenId)
+		? entry.jobAd.platsbankenId && (await getJobAdText(entry.jobAd.platsbankenId))
 		: (entry.link && (await fetchArticleText(entry.link))) || entry.summary;
 	if (!body || body.length < MIN_SOURCE_TEXT) return 'no-text';
 
