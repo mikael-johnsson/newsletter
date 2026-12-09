@@ -56,7 +56,7 @@ describe('renderIssue', () => {
 		}
 	});
 
-	it('groups entries under Läsvärt!, Annonser and Annat... and leaves out empty sections', () => {
+	it('groups entries under Läsvärt!, Jobb! and Lite annat... and leaves out empty sections', () => {
 		const { html, text } = renderIssue(
 			{
 				subject: 'Vecka 47',
@@ -69,11 +69,11 @@ describe('renderIssue', () => {
 		);
 
 		for (const output of [html, text]) {
-			const order = ['Läsvärt!', 'Artikel', 'Annat...', 'Veckans tips'].map((s) =>
+			const order = ['Läsvärt!', 'Artikel', 'Lite annat...', 'Veckans tips'].map((s) =>
 				output.indexOf(s)
 			);
 			expect(order.every((index, i) => index > (order[i - 1] ?? -1))).toBe(true);
-			expect(output).not.toContain('Annonser');
+			expect(output).not.toContain('Jobb!');
 		}
 	});
 
