@@ -158,6 +158,23 @@ export async function markSent(id: string, now = new Date()): Promise<void> {
 	});
 }
 
+const RECENT_ISSUES = 3;
+
+// Maps each link in the latest issues that have left draft to the newest issue it was in.
+export async function getRecentlyUsed(): Promise<Record<string, string>> {
+	const issues = await db.newsletter.findMany({
+		where: { status: { not: 'DRAFT' } },
+		select: { subject: true, entries: { select: { link: true } } },
+		orderBy: { createdAt: 'desc' },
+		take: RECENT_ISSUES
+	});
+	const used: Record<string, string> = {};
+	for (const { subject, entries } of issues) {
+		for (const { link } of entries) if (link) used[link] ??= subject;
+	}
+	return used;
+}
+
 export const ISSUES_PER_PAGE = 12;
 
 export async function countSentIssues(): Promise<number> {

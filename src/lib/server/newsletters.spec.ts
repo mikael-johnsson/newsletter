@@ -10,6 +10,7 @@ import {
 	addOwnPostToDraft,
 	draftSubject,
 	getCurrentDraft,
+	getRecentlyUsed,
 	isoWeek,
 	markSent,
 	removeEntryFromDraft,
@@ -19,7 +20,7 @@ import {
 } from './newsletters.ts';
 
 vi.mock('./db.ts', () => {
-	const newsletter = { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() };
+	const newsletter = { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() };
 	return {
 		db: {
 			newsletter,
@@ -90,6 +91,22 @@ describe('draftSubject', () => {
 describe('isoWeek', () => {
 	it('puts early January in the previous year’s last week when the ISO calendar does', () => {
 		expect(isoWeek(new Date('2021-01-01T12:00:00Z'))).toEqual({ week: 53, year: 2020 });
+	});
+});
+
+describe('getRecentlyUsed', () => {
+	it('maps links from the latest non-draft issues to the newest issue that used them', async () => {
+		vi.mocked(db.newsletter.findMany).mockResolvedValue([
+			{ subject: 'Vecka 49', entries: [{ link: 'https://a' }, { link: null }] },
+			{ subject: 'Vecka 48', entries: [{ link: 'https://a' }, { link: 'https://b' }] }
+		] as never);
+
+		expect(await getRecentlyUsed()).toEqual({ 'https://a': 'Vecka 49', 'https://b': 'Vecka 48' });
+		expect(vi.mocked(db.newsletter.findMany).mock.calls[0][0]).toMatchObject({
+			where: { status: { not: 'DRAFT' } },
+			orderBy: { createdAt: 'desc' },
+			take: 3
+		});
 	});
 });
 

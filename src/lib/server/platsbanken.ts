@@ -52,6 +52,8 @@ export function buildSearchUrl(query: string, limit: number, offset = 0): URL {
 	const url = new URL('/search', API_URL);
 	url.searchParams.set('q', query);
 	for (const { id } of REGIONS) url.searchParams.append('region', id);
+	// Minutes, so only ads from the last 7 days
+	url.searchParams.set('published-after', String(7 * 24 * 60));
 	url.searchParams.set('limit', String(limit));
 	url.searchParams.set('offset', String(offset));
 	return url;

@@ -9,6 +9,7 @@ import {
 	addLinkedInAdToDraft,
 	addOwnPostToDraft,
 	getCurrentDraft,
+	getRecentlyUsed,
 	removeEntryFromDraft,
 	summarizeDraftEntry,
 	updateDraftEntrySummary
@@ -59,12 +60,13 @@ async function loadJobs(
 export const load: PageServerLoad = async ({ url }) => {
 	const query = parseQuery(url.searchParams.get('q'));
 	const page = parsePage(url.searchParams.get('page'), MAX_JOB_PAGE);
-	const [draft, outgoing, jobs] = await Promise.all([
+	const [draft, outgoing, usedBefore, jobs] = await Promise.all([
 		getCurrentDraft(),
 		getOutgoingIssue(),
+		getRecentlyUsed(),
 		loadJobs(query, page)
 	]);
-	return { draft, outgoing, ...jobs, articles: fetchArticles() };
+	return { draft, outgoing, usedBefore, ...jobs, articles: fetchArticles() };
 };
 
 export const actions = {

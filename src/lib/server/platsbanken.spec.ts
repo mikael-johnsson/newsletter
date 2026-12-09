@@ -54,7 +54,7 @@ describe('parseQuery', () => {
 describe('buildSearchUrl', () => {
 	it('searches in all four län and encodes the query, limit and offset', () => {
 		expect(buildSearchUrl('frontend utvecklare', 10, 20).toString()).toBe(
-			'https://jobsearch.api.jobtechdev.se/search?q=frontend+utvecklare&region=CifL_Rzy_Mku&region=zdoY_6u5_Krt&region=CaRE_1nn_cSU&region=zBon_eET_fFU&limit=10&offset=20'
+			'https://jobsearch.api.jobtechdev.se/search?q=frontend+utvecklare&region=CifL_Rzy_Mku&region=zdoY_6u5_Krt&region=CaRE_1nn_cSU&region=zBon_eET_fFU&published-after=10080&limit=10&offset=20'
 		);
 	});
 });
@@ -116,7 +116,7 @@ describe('searchJobAds', () => {
 		const { jobs } = await searchJobAds();
 
 		expect(fetchMock.mock.calls[0][0].toString()).toBe(
-			'https://jobsearch.api.jobtechdev.se/search?q=frontendutvecklare&region=CifL_Rzy_Mku&region=zdoY_6u5_Krt&region=CaRE_1nn_cSU&region=zBon_eET_fFU&limit=10&offset=0'
+			'https://jobsearch.api.jobtechdev.se/search?q=frontendutvecklare&region=CifL_Rzy_Mku&region=zdoY_6u5_Krt&region=CaRE_1nn_cSU&region=zBon_eET_fFU&published-after=10080&limit=10&offset=0'
 		);
 		expect(jobs).toHaveLength(1);
 	});

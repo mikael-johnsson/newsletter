@@ -192,7 +192,9 @@
 				{:else}
 					<ul class="flex flex-col gap-4">
 						{#each data.jobs as job (job.id)}
-							<li><JobCard {job} added={addedIds.has(job.id)} /></li>
+							<li>
+								<JobCard {job} added={addedIds.has(job.id)} usedIn={data.usedBefore[job.url]} />
+							</li>
 						{/each}
 					</ul>
 					<div class="mt-8">
@@ -232,7 +234,11 @@
 									<ul class="mt-4 flex flex-col gap-4">
 										{#each group.articles as article (article.link)}
 											<li>
-												<ArticleCard {article} added={addedLinks.has(article.link)} />
+												<ArticleCard
+													{article}
+													added={addedLinks.has(article.link)}
+													usedIn={data.usedBefore[article.link]}
+												/>
 											</li>
 										{/each}
 									</ul>
