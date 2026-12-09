@@ -170,7 +170,7 @@ describe('fetchArticles', () => {
 		expect(groups[0].articles.map((a) => a.title)).toEqual(['Taming Typography & Resets']);
 	});
 
-	it('shows only the 15 newest articles per source', async () => {
+	it('shows only the 8 newest articles per source', async () => {
 		const items = Array.from({ length: 20 }, (_, day) =>
 			cssItem
 				.replace('Taming Typography &amp; Resets', `Article ${day}`)
@@ -185,7 +185,7 @@ describe('fetchArticles', () => {
 		const { groups } = await fetchArticles(NOW);
 
 		expect(groups[0].articles.map((a) => a.title)).toEqual(
-			Array.from({ length: 15 }, (_, i) => `Article ${19 - i}`)
+			Array.from({ length: 8 }, (_, i) => `Article ${19 - i}`)
 		);
 	});
 
