@@ -74,7 +74,8 @@
 			use:enhance={() => {
 				adding = true;
 				return async ({ update }) => {
-					await update();
+					// Stay on the current URL so the job search and page survive
+					await update({ navigate: false });
 					adding = false;
 				};
 			}}
